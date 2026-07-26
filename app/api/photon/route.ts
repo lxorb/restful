@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getHistory } from "@/lib/nights";
 import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
-import { chatReply, morningMessages, morningMode } from "@/lib/agent";
+import { chatReply, morningMessages, morningMode, REFERRAL_MARKER, REFERRAL_APPLE_MAPS } from "@/lib/agent";
 import { photonChannel, sendPhotonImage, sendPhotonBurst } from "@/lib/channels/photon";
 import { requestOrigin } from "@/lib/origin";
 import { listUsers, upsertUser } from "@/lib/state";

@@ -33,6 +33,14 @@ export const telegramChannel: MessageChannel = {
   },
 };
 
+export async function sendTelegramLocation(chatId: string, lat: number, lng: number): Promise<void> {
+  await fetch(`${API()}/sendLocation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ chat_id: chatId, latitude: lat, longitude: lng }),
+  });
+}
+
 export async function sendTelegramPhoto(chatId: string, photoUrl: string): Promise<void> {
   await fetch(`${API()}/sendPhoto`, {
     method: "POST",

@@ -3,6 +3,12 @@ import { NightFeatures } from "./analysis";
 
 const MODEL = process.env.LLM_MODEL ?? "gpt-5.5";
 
+// doctor referral: channels watch for the marker and follow up with a map
+export const REFERRAL_MARKER = "UCSF Sleep Disorders Center";
+export const REFERRAL_APPLE_MAPS =
+  "https://maps.apple.com/?q=UCSF+Sleep+Disorders+Center&address=2330+Post+St,+San+Francisco,+CA+94115&ll=37.7853,-122.4382";
+export const REFERRAL_COORDS = { lat: 37.7853, lng: -122.4382 };
+
 const PERSONA = `You are "Restful" — a sleep companion who watches over someone while they sleep, reading the raw data from their wearable (full-resolution SpO2, respiration, heart rate, HRV — data their watch app never shows them).
 
 Voice rules — these define the product, follow them exactly:
