@@ -25,6 +25,16 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
+/* interactive elements always read as clickable */
+button:not(:disabled),
+[role="button"],
+a,
+label:has(input[type="checkbox"]),
+label:has(input[type="radio"]),
+select {
+  cursor: pointer;
+}
+
 /* iMessage typing indicator */
 .typing-dots i {
   width: 7px;
