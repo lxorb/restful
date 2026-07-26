@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/Logo";
+import { BackGlyph } from "@/components/Glyphs";
 
 type Device = "oura" | "garmin";
 
@@ -72,9 +73,15 @@ export default function ConnectPage() {
   const linkCode = oura?.linkCode ?? garmin?.linkCode;
 
   return (
-    <main className="min-h-dvh bg-[#EEF0FB] text-[#16173F] dark:bg-[#0B0B1E] dark:text-white">
-      <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-6">
-        <div className="flex justify-center pt-6"><Logo size={52} /></div>
+    <main className="relative min-h-dvh bg-[#EEF0FB] text-[#16173F] dark:bg-[#0B0B1E] dark:text-white">
+      <a href="/" className="absolute left-3 top-4 z-10 p-2 text-[#16173F]/45 dark:text-white/45" aria-label="Back">
+        <BackGlyph />
+      </a>
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-10">
+        <div className="flex flex-col items-center gap-3">
+          <Logo size={52} />
+          <h1 className="text-[20px] font-semibold tracking-[-0.01em]">Connect your device</h1>
+        </div>
 
         {!done ? (
           <>
@@ -214,7 +221,7 @@ export default function ConnectPage() {
             </button>
           </>
         )}
-        <div className="mt-auto" />
+        
       </div>
     </main>
   );

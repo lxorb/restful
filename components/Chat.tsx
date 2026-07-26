@@ -170,7 +170,7 @@ export default function Chat() {
 
       {/* demo timeline control */}
       {source === "demo" && (
-        <div className="pointer-events-none absolute right-3 top-3 z-10">
+        <div className="pointer-events-none absolute right-3 top-[84px] z-10">
           <button
             onClick={() => advanceDay()}
             disabled={busy || store.day >= 14}
@@ -181,7 +181,7 @@ export default function Chat() {
         </div>
       )}
       {source !== "demo" && (
-        <div className="pointer-events-none absolute right-3 top-3 z-10">
+        <div className="pointer-events-none absolute right-3 top-[84px] z-10">
           <button
             onClick={() => advanceDay()}
             disabled={busy}

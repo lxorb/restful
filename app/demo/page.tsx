@@ -4,6 +4,7 @@
 // iPhone buzz with a real iMessage — no slash commands, no typing on stage.
 import { useState } from "react";
 import Logo from "@/components/Logo";
+import { BackGlyph } from "@/components/Glyphs";
 
 const KEY = process.env.NEXT_PUBLIC_PUSH_KEY ?? "";
 
@@ -45,7 +46,7 @@ export default function DemoRemote() {
   return (
     <main className="min-h-dvh bg-[#0B0B1E] text-white">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col px-5 py-8">
-        <header className="flex items-center gap-3">
+        <header className="flex items-center gap-3"><a href="/" className="-ml-2 p-2 text-white/45" aria-label="Back"><BackGlyph /></a>
           <Logo size={40} />
           <div>
             <h1 className="text-[18px] font-semibold leading-tight">Stage remote</h1>

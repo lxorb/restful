@@ -33,7 +33,14 @@ export default async function SummaryPage({
   const maxEvents = Math.max(...history.map((f) => f.desatEvents), 1);
 
   return (
-    <main className="min-h-screen bg-[#EEF0FB] py-8 font-[system-ui] print:bg-white print:py-0">
+    <main className="relative min-h-screen bg-[#EEF0FB] py-8 font-[system-ui] print:bg-white print:py-0">
+      <a
+        href="/"
+        aria-label="Back"
+        className="absolute left-4 top-4 rounded-full bg-white px-3.5 py-2 text-[13px] font-medium text-[#16173F]/60 shadow-sm print:hidden"
+      >
+        ‹ Back
+      </a>
       <div
         style={{ maxWidth: 760, margin: "0 auto", padding: "44px 32px", color: INK }}
         className="rounded-3xl bg-white shadow-[0_10px_40px_-18px_rgba(30,31,92,0.3)] print:rounded-none print:shadow-none"
