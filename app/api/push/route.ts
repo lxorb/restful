@@ -1,0 +1,67 @@
+// The real scheduler target. Vercel Cron hits this daily (auto mode): every
+// linked user gets THEIR ring's morning report pushed to their own chat —
+// nobody presses anything. Manual mode (?day&key) pushes a demo morning to the
+// demo chat for filming.
+import { NextRequest, NextResponse } from "next/server";
+import { getHistory } from "@/lib/nights";
+import { historyForUser } from "@/lib/users";
+import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
+import { morningMessage, morningMode } from "@/lib/agent";
+import { telegramChannel } from "@/lib/channels/telegram";
+import { photonChannel } from "@/lib/channels/photon";
+import { listUsers, getDemoChat } from "@/lib/state";
+import { requestOrigin } from "@/lib/origin";
+
+export const maxDuration = 300;
+
+function authorized(req: NextRequest): boolean {
+  if (process.env.PUSH_KEY && req.nextUrl.searchParams.get("key") === process.env.PUSH_KEY) return true;
+  if (process.env.CRON_SECRET && req.headers.get("authorization") === `Bearer ${process.env.CRON_SECRET}`) return true;
+  if (req.headers.get("x-vercel-cron")) return true;
+  return false;
+}
+
+export async function GET(req: NextRequest) {
+  if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const origin = requestOrigin(req);
+
+  // auto mode — the daily product behavior
+  if (req.nextUrl.searchParams.get("auto")) {
+    const users = (await listUsers().catch(() => [])).filter((u) => u.chatId);
+    const results: Record<string, string> = {};
+    for (const u of users) {
+      try {
+        const history = await historyForUser(u);
+        if (!history.length) {
+          results[u.name] = "no nights yet";
+          continue;
+        }
+        const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), history.length);
+        const text = await morningMessage(history, mode, `${origin}/summary/14`);
+        if (u.chatId!.startsWith("imsg:")) {
+          await photonChannel.send({ to: u.chatId!.slice(5), text });
+        } else {
+          await telegramChannel.send({ to: u.chatId!, text });
+        }
+        results[u.name] = `sent (${mode})`;
+      } catch (e) {
+        results[u.name] = `error: ${(e as Error).message.slice(0, 80)}`;
+      }
+    }
+    return NextResponse.json({ auto: true, users: users.length, results });
+  }
+
+  // manual mode — demo filming
+  const day = Math.max(1, Math.min(14, Number(req.nextUrl.searchParams.get("day") ?? 13)));
+  try {
+    const history = await getHistory(day);
+    const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), day);
+    const text = await morningMessage(history, mode, `${origin}/summary/${day}`);
+    const chat = (await getDemoChat().catch(() => null)) ?? process.env.TELEGRAM_CHAT_ID ?? "";
+    if (!chat) return NextResponse.json({ error: "no demo chat linked yet — /start the bot first" }, { status: 409 });
+    await telegramChannel.send({ to: chat, text });
+    return NextResponse.json({ day, mode, delivered: true, text });
+  } catch (e) {
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
+}
