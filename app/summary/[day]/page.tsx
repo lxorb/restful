@@ -5,11 +5,11 @@ import { doctorSummary } from "@/lib/agent";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const INK = "#1e293b";
-const MUTED = "#64748b";
-const LINE = "#0f766e"; // single-series SpO2 line
-const BAR = "#94a3b8"; // neutral nights
-const FLAG = "#b91c1c"; // status: flagged nights (never color-alone; ▲ + label)
+const INK = "#16173F";
+const MUTED = "#6B6D95";
+const LINE = "#2E2F8F"; // single-series SpO2 line
+const BAR = "#C7C9EE"; // neutral nights
+const FLAG = "#E8604F"; // status: flagged nights (never color-alone; ▲ + label)
 
 export default async function SummaryPage({
   params,
@@ -33,11 +33,12 @@ export default async function SummaryPage({
   const maxEvents = Math.max(...history.map((f) => f.desatEvents), 1);
 
   return (
-    <main
-      style={{ maxWidth: 760, margin: "0 auto", padding: "48px 28px", color: INK }}
-      className="bg-white min-h-screen font-[system-ui]"
-    >
-      <header style={{ borderBottom: `2px solid ${INK}`, paddingBottom: 16 }}>
+    <main className="min-h-screen bg-[#EEF0FB] py-8 font-[system-ui] print:bg-white print:py-0">
+      <div
+        style={{ maxWidth: 760, margin: "0 auto", padding: "44px 32px", color: INK }}
+        className="rounded-3xl bg-white shadow-[0_10px_40px_-18px_rgba(30,31,92,0.3)] print:rounded-none print:shadow-none"
+      >
+      <header style={{ borderBottom: "2px solid #2E2F8F", paddingBottom: 16 }}>
         <div style={{ fontSize: 13, color: MUTED, letterSpacing: 1, textTransform: "uppercase" }}>
           Wearable sleep screening summary — for clinical review
         </div>
@@ -154,6 +155,7 @@ export default async function SummaryPage({
         resolution. Prepared to support a clinical conversation; polysomnography or a home sleep
         apnea test remains the appropriate diagnostic step.
       </footer>
+      </div>
     </main>
   );
 }

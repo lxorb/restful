@@ -50,7 +50,7 @@ export default function DemoRemote() {
           <div>
             <h1 className="text-[18px] font-semibold leading-tight">Stage remote</h1>
             <p className="text-[13px] text-white/50">
-              sends real iMessages to the demo phone — press from a second device
+              real iMessages → demo phone
             </p>
           </div>
         </header>
@@ -82,9 +82,9 @@ export default function DemoRemote() {
         </div>
 
         <p className="mt-auto pt-8 text-center text-[12px] leading-relaxed text-white/35">
-          Order for the 5-minute demo: escalation → (talk on the phone) → follow-up.
+          escalation → talk → follow-up
           <br />
-          If a button says the phone must text first: send anything to +1 415 579 6445 once.
+          locked? demo phone texts +1 415 579 6445 once
         </p>
       </div>
     </main>

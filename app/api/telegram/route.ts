@@ -7,6 +7,7 @@ import { historyForUser } from "@/lib/users";
 import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
 import { chatReply, morningMessage, morningMode } from "@/lib/agent";
 import { telegramChannel, sendTyping } from "@/lib/channels/telegram";
+import { photonChannel, sendPhotonImage } from "@/lib/channels/photon";
 import { requestOrigin } from "@/lib/origin";
 import { listUsers, upsertUser, setDemoChat } from "@/lib/state";
 
@@ -86,6 +87,25 @@ export async function POST(req: NextRequest) {
       const t = await morningMessage(history, mode, `${origin}/summary/14`);
       chatLog.set(chatId, [{ role: "assistant", content: t }]);
       await reply(t);
+      return NextResponse.json({ ok: true });
+    }
+
+    // stage remote: /send <night> pushes that morning to the demo iPhone (iMessage)
+    const sendCmd = text.match(/^\/send\s+(\d+)/);
+    if (sendCmd) {
+      const target = Math.max(1, Math.min(14, Number(sendCmd[1])));
+      const history = await getHistory(target);
+      const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), target);
+      const t = await morningMessage(history, mode, `${origin}/summary/${target}`);
+      const to = process.env.DEMO_PHONE ?? "";
+      await photonChannel.send({ to, text: t });
+      let graphNote = "";
+      if (mode === "escalate" || mode === "followup") {
+        const png = await fetch(`${origin}/api/graph/${target}`).then((r) => r.arrayBuffer());
+        await sendPhotonImage(to, Buffer.from(png), `restful-night-${target}.png`);
+        graphNote = " + graph";
+      }
+      await reply(`night ${target} → demo phone ✓ (${mode}${graphNote})`);
       return NextResponse.json({ ok: true });
     }
 
