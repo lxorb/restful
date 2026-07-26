@@ -14,9 +14,15 @@ Voice rules — these define the product, follow them exactly:
 - When everything is fine, say so briefly and stop. Sleep is boring when it's healthy — that's good news, not filler material.`;
 
 async function complete(system: string, user: string, maxTokens = 400): Promise<string> {
-  // reasoning models spend tokens thinking before answering: keep effort low
-  // (this is a texting voice, not a math problem) and budget generously.
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // Latency: minimal reasoning (texting voice, not a math problem) and OpenAI
+  // priority tier. Fall back to plain low-effort if the account rejects either.
+  const attempts: Record<string, unknown>[] = [
+    { reasoning_effort: "minimal", service_tier: "priority" },
+    { reasoning_effort: "minimal" },
+    { reasoning_effort: "low" },
+  ];
+  let lastErr = "";
+  for (const extra of attempts) {
     const r = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       headers: {
@@ -29,17 +35,24 @@ async function complete(system: string, user: string, maxTokens = 400): Promise<
           { role: "system", content: system },
           { role: "user", content: user },
         ],
-        reasoning_effort: "low",
-        max_completion_tokens: maxTokens + 1600,
+        max_completion_tokens: maxTokens + 1200,
+        ...extra,
       }),
     });
     const j = await r.json();
-    if (!r.ok) throw new Error(`LLM error: ${JSON.stringify(j).slice(0, 300)}`);
+    if (!r.ok) {
+      lastErr = JSON.stringify(j).slice(0, 300);
+      continue; // e.g. tier or effort not supported — try the next combo
+    }
     const text = (j.choices?.[0]?.message?.content ?? "").trim();
     if (text) return text;
+    lastErr = "empty content";
   }
-  throw new Error("LLM returned empty content twice");
+  throw new Error(`LLM error: ${lastErr}`);
 }
+
+// mornings are deterministic per (mode, night) — cache for instant demo repeats
+const morningCache = new Map<string, string[]>();
 
 function featuresBlock(f: NightFeatures): string {
   return [
@@ -78,16 +91,21 @@ export function morningMode(
   return "normal";
 }
 
-export async function morningMessage(
+/** Morning delivery is a burst of SHORT texts, not one wall. Escalation = 4:
+ *  facts → meaning → bare summary link → one small question. */
+export async function morningMessages(
   history: NightFeatures[],
   mode: MorningMode,
   summaryUrl: string
-): Promise<string> {
+): Promise<string[]> {
   const tonight = history[history.length - 1];
+  const cacheKey = `${mode}:${tonight.date}:${tonight.desatEvents}:${summaryUrl}`;
+  const cached = morningCache.get(cacheKey);
+  if (cached) return cached;
   if (mode === "escalate") {
-    return complete(
+    const raw = await complete(
       PERSONA,
-      `You've been watching this person sleep for ${history.length} nights. A pattern has built up that matches what sleep apnea does — repeated breathing stalls with oxygen dips and heart-rate spikes, clustered at the same time of night, getting more frequent across the week. It crossed the threshold where a doctor should see it.
+      `You've been watching this person sleep for ${history.length} nights. A pattern has built up that matches what sleep apnea does. It crossed the threshold where a doctor should see it.
 
 Last night:
 ${featuresBlock(tonight)}
@@ -95,12 +113,35 @@ ${featuresBlock(tonight)}
 The recent trend (events per night):
 ${historyBlock(history.slice(-6))}
 
-Write this morning's message. Three short paragraphs, under 115 words total:
-1. What you saw last night and this week — concrete numbers, the clock time of the worst cluster, and that it's been building (they slept through all of it, which is normal for this).
-2. Name it gently: this is the pattern sleep apnea makes. Very common, very treatable, and screening data like this is exactly how it gets caught early. Not a diagnosis — a reason to check.
-3. You've written a one-page summary they can hand to a doctor: ${summaryUrl} — and you're here if they want to talk it through.`,
-      450
+Write TWO very short text messages, separated by a line containing only ---
+Message 1, under 35 words: last night's concrete numbers (dips, low, the worst-hour clock time) and that it's been building all week. They slept through it — normal for this.
+Message 2, under 30 words: this is the pattern sleep apnea makes — very common, very treatable, caught early exactly this way. Not a diagnosis; a real reason to see a doctor.
+No links. No questions. Nothing else.`,
+      350
     );
+    let parts = raw.split(/\n-{3,}\n?/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length < 2) parts = raw.split(/\n\n+/).map((s) => s.trim()).filter(Boolean);
+    const out = [
+      ...parts.slice(0, 2),
+      `[Summary](${summaryUrl})`,
+      "One quick question — any alcohol, sleeping pills, or sedatives last night?",
+    ];
+    morningCache.set(cacheKey, out);
+    return out;
+  }
+  const single = [await morningMessage(history, mode, summaryUrl)];
+  morningCache.set(cacheKey, single);
+  return single;
+}
+
+export async function morningMessage(
+  history: NightFeatures[],
+  mode: MorningMode,
+  summaryUrl: string
+): Promise<string> {
+  const tonight = history[history.length - 1];
+  if (mode === "escalate") {
+    return (await morningMessages(history, mode, summaryUrl)).join("\n\n");
   }
 
   if (mode === "followup") {
@@ -166,9 +207,20 @@ ${featuresBlock(history[history.length - 1])}
 Recent trend:
 ${historyBlock(history.slice(-7))}
 
-${escalated ? `You have already flagged the apnea-like pattern and shared the doctor summary: ${summaryUrl}` : `No concerning pattern so far.`}
+${escalated ? `You have already flagged the apnea-like pattern and shared the doctor summary. Reference it only as [Summary](${summaryUrl}) — never paste a bare URL.
 
-Continue the text conversation. Reply as one short text message (under 90 words). Answer from the data above; if asked something the data can't answer, say so honestly. If they're worried, be steady: common, treatable, and catching it from home data is the good version of this story. Encourage the doctor visit if the pattern was flagged; never diagnose.`;
+Care path — one step per reply, in order, based on what the conversation already covered:
+1. If you don't yet know, ask once: any alcohol, sleeping pills, or sedatives last night? If their message already answers it, don't repeat the question.
+2. If they had alcohol or sedatives: those can inflate a single night — but a week-long build like this usually isn't one drink. Recommend the check anyway, gently.
+3. If they had none: say plainly this deserves a professional look, then ask: "Want me to line up a sleep specialist? Is a doctor in San Francisco okay?"
+4. Once they say yes to that: one warm sentence, then EXACTLY this block, each item on its own line, nothing altered:
+UCSF Sleep Disorders Center
+2330 Post St, Suite 420
+San Francisco, CA 94115
+(415) 885-7886
+Bring your [Summary](${summaryUrl}).` : `No concerning pattern so far.`}
+
+Continue the text conversation. Reply as one short text message (under 70 words). Answer from the data above; if asked something the data can't answer, say so honestly. If they're worried, be steady: common, treatable, and catching it from home data is the good version of this story. Never diagnose.`;
 
   const convo = messages
     .map((m) => `${m.role === "user" ? "Them" : "You"}: ${m.content}`)

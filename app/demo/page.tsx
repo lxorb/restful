@@ -17,8 +17,9 @@ const CUES: {
 }[] = [
   { id: "tip", label: "Good night + tip", sub: "night 3 — “heart settled at 1 AM, eat earlier”", day: 3, graph: false },
   { id: "watch", label: "Watching", sub: "night 9 — “a few dips, keeping an eye on it”", day: 9, graph: false },
-  { id: "esc", label: "The escalation", sub: "night 13 — apnea pattern + doctor summary", day: 13, graph: true },
-  { id: "follow", label: "Follow-up", sub: "night 14 — “have you called the doctor?”", day: 14, graph: true },
+  { id: "esc", label: "The escalation", sub: "night 13 — 4 texts, ends with the question", day: 13, graph: false },
+  { id: "follow", label: "Follow-up", sub: "night 14", day: 14, graph: false },
+  { id: "graph", label: "Graph picture", sub: "sends only the night chart", day: 13, graph: true },
 ];
 
 export default function DemoRemote() {
@@ -66,7 +67,7 @@ export default function DemoRemote() {
             >
               <span className="flex items-center justify-between">
                 <span className="text-[16px] font-semibold">{cue.label}</span>
-                <span className="text-[13px] text-[#5BD97E]">{cue.graph ? "text + graph 📈" : "text"}</span>
+                <span className="text-[13px] text-[#5BD97E]">{cue.graph ? "graph 📈" : "texts"}</span>
               </span>
               <span className="mt-0.5 block text-[13px] text-white/45">{cue.sub}</span>
               {status[cue.id] && (

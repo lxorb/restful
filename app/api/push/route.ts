@@ -6,9 +6,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getHistory } from "@/lib/nights";
 import { historyForUser } from "@/lib/users";
 import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
-import { morningMessage, morningMode } from "@/lib/agent";
+import { morningMessage, morningMessages, morningMode } from "@/lib/agent";
 import { telegramChannel } from "@/lib/channels/telegram";
-import { photonChannel, sendPhotonImage } from "@/lib/channels/photon";
+import { photonChannel, sendPhotonImage, sendPhotonBurst } from "@/lib/channels/photon";
 import { listUsers, getDemoChat } from "@/lib/state";
 import { requestOrigin } from "@/lib/origin";
 
@@ -58,20 +58,23 @@ export async function GET(req: NextRequest) {
   try {
     const history = await getHistory(day);
     const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), day);
-    const text = await morningMessage(history, mode, `${origin}/summary/${day}`);
 
     if (channel === "imsg") {
       const to = process.env.DEMO_PHONE ?? "";
-      await photonChannel.send({ to, text });
       if (withGraph) {
+        // dedicated graph cue: image only
         const png = await fetch(`${origin}/api/graph/${day}`).then((r) => r.arrayBuffer());
         await sendPhotonImage(to, Buffer.from(png), `restful-night-${day}.png`);
+        return NextResponse.json({ day, channel: "imessage", graph: true, delivered: true });
       }
-      return NextResponse.json({ day, mode, channel: "imessage", graph: withGraph, delivered: true });
+      const texts = await morningMessages(history, mode, `${origin}/summary/${day}`);
+      await sendPhotonBurst(to, texts);
+      return NextResponse.json({ day, mode, channel: "imessage", messages: texts.length, delivered: true });
     }
 
     const chat = (await getDemoChat().catch(() => null)) ?? process.env.TELEGRAM_CHAT_ID ?? "";
     if (!chat) return NextResponse.json({ error: "no demo chat linked yet — /start the bot first" }, { status: 409 });
+    const text = await morningMessage(history, mode, `${origin}/summary/${day}`);
     await telegramChannel.send({ to: chat, text });
     return NextResponse.json({ day, mode, channel: "telegram", delivered: true, text });
   } catch (e) {

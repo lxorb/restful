@@ -4,7 +4,7 @@ import { getHistory, lastDataSource } from "@/lib/nights";
 import { getLiveHistory } from "@/lib/oura";
 import { getGarminHistory } from "@/lib/garmin";
 import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
-import { morningMessage, morningMode } from "@/lib/agent";
+import { morningMessages, morningMode } from "@/lib/agent";
 
 export const maxDuration = 60;
 
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     const mode = morningMode(history, escalated, firstDay, effectiveDay);
     const origin = requestOrigin(req);
     const summaryUrl = `${origin}/summary/${day}`;
-    const text = await morningMessage(history, mode, summaryUrl);
+    const texts = await morningMessages(history, mode, summaryUrl);
     return NextResponse.json(
       {
         day: effectiveDay,
@@ -44,7 +44,8 @@ export async function GET(req: NextRequest) {
         source,
         mode,
         summaryUrl: mode === "escalate" || mode === "followup" ? summaryUrl : null,
-        text,
+        texts,
+        text: texts.join("\n\n"),
       },
       { headers: { "x-data-source": source === "live" ? "merge:oura" : source === "garmin" ? "merge:github(garmin-import)" : lastDataSource } }
     );

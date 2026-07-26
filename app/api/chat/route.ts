@@ -29,13 +29,16 @@ export async function POST(req: NextRequest) {
     }
     const escalated = shouldEscalate(history);
     const origin = requestOrigin(req);
+    const lastUser = body.messages.filter((m) => m.role === "user").at(-1)?.content ?? "";
+    const wantsGraph =
+      escalated && /detail|more|graph|chart|show|see|picture|image|data|numbers|visual/i.test(lastUser);
     const text = await chatReply(
       history,
       escalated,
       body.messages.slice(-12),
       `${origin}/summary/${day}`
     );
-    return NextResponse.json({ text });
+    return NextResponse.json({ text, graphUrl: wantsGraph ? `/api/graph/${day}` : null });
   } catch (e) {
     console.error("[chat]", e);
     return NextResponse.json({ error: (e as Error).message }, { status: 500 });

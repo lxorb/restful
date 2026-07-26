@@ -6,6 +6,7 @@ import { TrendsGlyph, GearGlyph } from "@/components/Glyphs";
 
 type Msg =
   | { kind: "chip"; text: string; id: string }
+  | { kind: "img"; src: string; id: string }
   | { kind: "msg"; role: "user" | "assistant"; content: string; id: string };
 
 interface Store {
@@ -17,6 +18,19 @@ const KEY = "restful-v1";
 const uid = () => Math.random().toString(36).slice(2);
 
 function linkify(text: string) {
+  const md = text.split(/(\[[^\]]+\]\(https?:[^)\s]+\))/g);
+  if (md.length > 1) {
+    return md.map((p, i) => {
+      const m = p.match(/^\[([^\]]+)\]\((https?:[^)\s]+)\)$/);
+      return m ? (
+        <a key={i} href={m[2]} className="font-medium underline" target="_blank">
+          {m[1]}
+        </a>
+      ) : (
+        <span key={i}>{p}</span>
+      );
+    });
+  }
   const parts = text.split(/(https?:\/\/[^\s]+)/g);
   return parts.map((p, i) =>
     /^https?:\/\//.test(p) ? (
@@ -90,13 +104,16 @@ export default function Chat() {
           append({ kind: "chip", text: j.error, id: uid() });
         } else {
           const d = new Date(`${j.date}T12:00:00`);
+          const bubbles = ((j.texts as string[] | undefined) ?? [j.text]).map(
+            (t: string) => ({ kind: "msg", role: "assistant", content: t, id: uid() }) as Msg
+          );
           append(
             {
               kind: "chip",
               text: d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
               id: uid(),
             },
-            { kind: "msg", role: "assistant", content: j.text, id: uid() }
+            ...bubbles
           );
         }
       } catch (e) {
@@ -140,11 +157,11 @@ export default function Chat() {
       });
       const j = await r.json();
       setTyping(false);
-      append(
-        j.error
-          ? { kind: "chip", text: j.error, id: uid() }
-          : { kind: "msg", role: "assistant", content: j.text, id: uid() }
-      );
+      if (j.error) append({ kind: "chip", text: j.error, id: uid() });
+      else {
+        if (j.graphUrl) append({ kind: "img", src: j.graphUrl, id: uid() });
+        append({ kind: "msg", role: "assistant", content: j.text, id: uid() });
+      }
     } catch (e) {
       setTyping(false);
       append({ kind: "chip", text: (e as Error).message, id: uid() });
@@ -198,6 +215,15 @@ export default function Chat() {
           m.kind === "chip" ? (
             <div key={m.id} className="py-2 text-center text-[11px] font-medium text-[#16173F]/35 dark:text-white/35">
               {m.text}
+            </div>
+          ) : m.kind === "img" ? (
+            <div key={m.id} className="flex justify-start">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={m.src}
+                alt="Night graph"
+                className="max-w-[80%] rounded-[20px] shadow-[0_2px_10px_-4px_rgba(30,31,92,0.25)]"
+              />
             </div>
           ) : (
             <div key={m.id} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>

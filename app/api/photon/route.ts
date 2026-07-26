@@ -5,8 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { getHistory } from "@/lib/nights";
 import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
-import { chatReply, morningMessage, morningMode } from "@/lib/agent";
-import { photonChannel } from "@/lib/channels/photon";
+import { chatReply, morningMessages, morningMode } from "@/lib/agent";
+import { photonChannel, sendPhotonImage, sendPhotonBurst } from "@/lib/channels/photon";
 import { requestOrigin } from "@/lib/origin";
 import { listUsers, upsertUser } from "@/lib/state";
 import { historyForUser } from "@/lib/users";
@@ -69,9 +69,9 @@ export async function POST(req: NextRequest) {
       chatDay.set(sender, day);
       const history = await getHistory(day);
       const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), day);
-      const t = await morningMessage(history, mode, `${origin}/summary/${day}`);
-      chatLog.set(sender, [{ role: "assistant", content: t }]);
-      await reply(t);
+      const texts = await morningMessages(history, mode, `${origin}/summary/${day}`);
+      chatLog.set(sender, [{ role: "assistant", content: texts.join("\n\n") }]);
+      await sendPhotonBurst(sender, texts);
       return NextResponse.json({ ok: true });
     }
 
@@ -93,7 +93,12 @@ export async function POST(req: NextRequest) {
       await reply("I don't have any nights from your device yet — wear it tonight and talk to me tomorrow.");
       return NextResponse.json({ ok: true });
     }
-    const t = await chatReply(history, shouldEscalate(history), log.slice(-12), `${origin}/summary/${day}`);
+    const escalatedNow = shouldEscalate(history);
+    if (escalatedNow && /detail|more|graph|chart|show|see|picture|image|data|numbers|visual/i.test(text)) {
+      const png = await fetch(`${origin}/api/graph/${day}`).then((r) => r.arrayBuffer());
+      await sendPhotonImage(sender, Buffer.from(png), `restful-night-${day}.png`);
+    }
+    const t = await chatReply(history, escalatedNow, log.slice(-12), `${origin}/summary/${day}`);
     log.push({ role: "assistant", content: t });
     chatLog.set(sender, log.slice(-20));
     await reply(t);

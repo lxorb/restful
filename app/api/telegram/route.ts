@@ -5,9 +5,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getHistory } from "@/lib/nights";
 import { historyForUser } from "@/lib/users";
 import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
-import { chatReply, morningMessage, morningMode } from "@/lib/agent";
-import { telegramChannel, sendTyping } from "@/lib/channels/telegram";
-import { photonChannel, sendPhotonImage } from "@/lib/channels/photon";
+import { chatReply, morningMessage, morningMessages, morningMode } from "@/lib/agent";
+import { telegramChannel, sendTyping, sendTelegramPhoto } from "@/lib/channels/telegram";
+import { photonChannel, sendPhotonImage, sendPhotonBurst } from "@/lib/channels/photon";
 import { requestOrigin } from "@/lib/origin";
 import { listUsers, upsertUser, setDemoChat } from "@/lib/state";
 
@@ -96,16 +96,10 @@ export async function POST(req: NextRequest) {
       const target = Math.max(1, Math.min(14, Number(sendCmd[1])));
       const history = await getHistory(target);
       const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), target);
-      const t = await morningMessage(history, mode, `${origin}/summary/${target}`);
+      const texts = await morningMessages(history, mode, `${origin}/summary/${target}`);
       const to = process.env.DEMO_PHONE ?? "";
-      await photonChannel.send({ to, text: t });
-      let graphNote = "";
-      if (mode === "escalate" || mode === "followup") {
-        const png = await fetch(`${origin}/api/graph/${target}`).then((r) => r.arrayBuffer());
-        await sendPhotonImage(to, Buffer.from(png), `restful-night-${target}.png`);
-        graphNote = " + graph";
-      }
-      await reply(`night ${target} → demo phone ✓ (${mode}${graphNote})`);
+      await sendPhotonBurst(to, texts);
+      await reply(`night ${target} → demo phone ✓ (${mode}, ${texts.length} messages)`);
       return NextResponse.json({ ok: true });
     }
 
@@ -123,9 +117,9 @@ export async function POST(req: NextRequest) {
       chatDay.set(chatId, day);
       const history = await getHistory(day);
       const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), day);
-      const t = await morningMessage(history, mode, `${origin}/summary/${day}`);
-      chatLog.set(chatId, [{ role: "assistant", content: t }]);
-      await reply(t);
+      const texts = await morningMessages(history, mode, `${origin}/summary/${day}`);
+      chatLog.set(chatId, [{ role: "assistant", content: texts.join("\n\n") }]);
+      for (const t of texts) await reply(t);
       return NextResponse.json({ ok: true });
     }
 
@@ -138,7 +132,11 @@ export async function POST(req: NextRequest) {
       await reply("I don't have any nights from your ring yet — wear it tonight and talk to me tomorrow.");
       return NextResponse.json({ ok: true });
     }
-    const t = await chatReply(history, shouldEscalate(history), log.slice(-12), `${origin}/summary/${day}`);
+    const escalatedNow = shouldEscalate(history);
+    if (escalatedNow && /detail|more|graph|chart|show|see|picture|image|data|numbers|visual/i.test(text)) {
+      await sendTelegramPhoto(chatId, `${origin}/api/graph/${day}`);
+    }
+    const t = await chatReply(history, escalatedNow, log.slice(-12), `${origin}/summary/${day}`);
     log.push({ role: "assistant", content: t });
     chatLog.set(chatId, log.slice(-20));
     await reply(t);

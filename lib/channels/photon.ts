@@ -38,9 +38,18 @@ export const photonChannel: MessageChannel = {
     const im = await getIm();
     const user = await im.user(to);
     const dm = await im.space.create(user);
-    await dm.send(msg.text);
+    // iMessage has no titled hyperlinks — a bare URL renders as a tappable preview
+    await dm.send(msg.text.replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$2"));
   },
 };
+
+/** Send several texts as separate bubbles, in order. */
+export async function sendPhotonBurst(to: string, texts: string[]): Promise<void> {
+  for (const t of texts) {
+    await photonChannel.send({ to, text: t });
+    await new Promise((r) => setTimeout(r, 700));
+  }
+}
 
 /** Send a PNG into the thread (the graph that rides along with the morning text). */
 export async function sendPhotonImage(to: string, png: Buffer, name = "nights.png"): Promise<void> {
