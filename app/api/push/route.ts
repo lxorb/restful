@@ -8,7 +8,7 @@ import { historyForUser } from "@/lib/users";
 import { shouldEscalate, firstEscalationDay } from "@/lib/analysis";
 import { morningMessage, morningMode } from "@/lib/agent";
 import { telegramChannel } from "@/lib/channels/telegram";
-import { photonChannel } from "@/lib/channels/photon";
+import { photonChannel, sendPhotonImage } from "@/lib/channels/photon";
 import { listUsers, getDemoChat } from "@/lib/state";
 import { requestOrigin } from "@/lib/origin";
 
@@ -51,17 +51,34 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ auto: true, users: users.length, results });
   }
 
-  // manual mode — demo filming
+  // manual mode — the on-stage remote control
   const day = Math.max(1, Math.min(14, Number(req.nextUrl.searchParams.get("day") ?? 13)));
+  const channel = req.nextUrl.searchParams.get("channel") ?? "imsg";
+  const withGraph = req.nextUrl.searchParams.get("graph") === "1";
   try {
     const history = await getHistory(day);
     const mode = morningMode(history, shouldEscalate(history), firstEscalationDay(history), day);
     const text = await morningMessage(history, mode, `${origin}/summary/${day}`);
+
+    if (channel === "imsg") {
+      const to = process.env.DEMO_PHONE ?? "";
+      await photonChannel.send({ to, text });
+      if (withGraph) {
+        const png = await fetch(`${origin}/api/graph/${day}`).then((r) => r.arrayBuffer());
+        await sendPhotonImage(to, Buffer.from(png), `restful-night-${day}.png`);
+      }
+      return NextResponse.json({ day, mode, channel: "imessage", graph: withGraph, delivered: true });
+    }
+
     const chat = (await getDemoChat().catch(() => null)) ?? process.env.TELEGRAM_CHAT_ID ?? "";
     if (!chat) return NextResponse.json({ error: "no demo chat linked yet — /start the bot first" }, { status: 409 });
     await telegramChannel.send({ to: chat, text });
-    return NextResponse.json({ day, mode, delivered: true, text });
+    return NextResponse.json({ day, mode, channel: "telegram", delivered: true, text });
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+    const msg = (e as Error).message;
+    const friendly = /Target not allowed/i.test(msg)
+      ? "iMessage locked: the demo phone must text the Restful number once first (+1 415 579 6445)."
+      : msg;
+    return NextResponse.json({ error: friendly }, { status: 500 });
   }
 }

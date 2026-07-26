@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Logo from "@/components/Logo";
 
 type Msg =
   | { kind: "chip"; text: string; id: string }
@@ -161,9 +162,7 @@ export default function Chat() {
     <div className="flex h-dvh flex-col bg-white text-black dark:bg-black dark:text-white">
       {/* header */}
       <header className="flex flex-col items-center border-b border-black/10 pb-2 pt-3 dark:border-white/15">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-b from-teal-400 to-teal-600 text-lg font-semibold text-white shadow-sm">
-          SB
-        </div>
+        <Logo size={46} className="shadow-sm" />
         <div className="mt-1 text-[13px] font-medium">Restful</div>
         <div className="text-[11px] text-black/40 dark:text-white/40">
           watching over your nights ·{" "}

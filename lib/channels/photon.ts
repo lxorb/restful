@@ -41,3 +41,12 @@ export const photonChannel: MessageChannel = {
     await dm.send(msg.text);
   },
 };
+
+/** Send a PNG into the thread (the graph that rides along with the morning text). */
+export async function sendPhotonImage(to: string, png: Buffer, name = "nights.png"): Promise<void> {
+  const { attachment } = await import("spectrum-ts");
+  const im = await getIm();
+  const user = await im.user(to || process.env.DEMO_PHONE || "");
+  const dm = await im.space.create(user);
+  await dm.send(attachment(png, { mimeType: "image/png", name }) as never);
+}
