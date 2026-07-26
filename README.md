@@ -40,8 +40,8 @@ anything else is conversation. Laptop-triggered push while filming:
 Anyone onboards at `/connect`: **Oura** via Merge magic link (per-user Merge
 registered user), or **Garmin** (Venu 3, Venu 2 Plus, any Pulse-Ox Garmin) via a
 one-shot Garmin Connect import — credentials used transiently, never stored;
-nights persist as JSON through Merge GitHub connector under `garmin/<slug>/`.
-Registry lives in `state/users.json`. Telegram `/link <code>` ties a chat to a
+nights persist as JSON blobs in Azure Blob Storage under `garmin/<slug>/`.
+Registry: Azure Table Storage (one row per user, atomic upsert). Telegram `/link <code>` ties a chat to a
 user; **Vercel Cron (7 AM PT daily → `/api/push?auto=1`) sends every linked
 user their own real morning report automatically.** Garmin imports get the full
 curve pipeline (worst-hour windows); Oura uses breathing-disturbance-index.
@@ -59,8 +59,10 @@ Photon's API was down during the build window. The channel adapter
 ## Env
 
 `MERGE_API_KEY`, `MERGE_MCP_URL` (demo user), `MERGE_MCP_URL_LIVE` (ring owner),
-`OPENAI_API_KEY`, `LLM_MODEL`, `DATA_REPO_OWNER/NAME`, `DATA_REF` (pin to data
-commit SHA), `DEMO_PHONE`, optional `APP_BASE_URL`.
+`OPENAI_API_KEY`, `LLM_MODEL`, `DATA_REPO_OWNER/NAME`, `DATA_REF`, `AZURE_STORAGE_CONNECTION_STRING` (pin to data
+commit SHA), `AZURE_STORAGE_CONNECTION_STRING` (user registry + imported
+nights), `TELEGRAM_BOT_TOKEN`, `PHOTON_*`, `PUSH_KEY`, `CRON_SECRET`,
+`DEMO_PHONE`, optional `APP_BASE_URL`.
 
 ## Deploy (Azure Container Apps)
 

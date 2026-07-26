@@ -8,6 +8,8 @@
     "start": "next start"
   },
   "dependencies": {
+    "@azure/data-tables": "^13.3.2",
+    "@azure/storage-blob": "^12.33.0",
     "garmin-connect": "^1.6.2",
     "next": "16.2.12",
     "react": "19.2.4",

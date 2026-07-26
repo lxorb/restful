@@ -1,95 +1,85 @@
-// Tiny persistent state, stored as JSON files in the data repo THROUGH Merge's
-// GitHub connector (no extra infra). Used for the connected-user registry and
-// Telegram chat links. Hackathon-scale: last-write-wins with one retry.
-import { callMergeTool } from "./merge";
-
-const OWNER = process.env.DATA_REPO_OWNER ?? "lxorb";
-const REPO = process.env.DATA_REPO_NAME ?? "restful-nights";
+// Connected-user registry and channel links.
+// Azure Table Storage: one entity per user, so upserts are atomic per row and
+// two people connecting at once can't clobber each other.
+import { TableClient, odata } from "@azure/data-tables";
 
 export interface ConnectedUser {
   ru: string; // Merge registered-user id (oura) or generated id (garmin)
   name: string;
   source?: "oura" | "garmin";
-  slug?: string; // garmin: path key under garmin/<slug>/ in the data repo
-  chatId?: string; // Telegram chat once /link'ed
+  slug?: string; // garmin: blob prefix for imported nights
+  chatId?: string; // "imsg:+1555…" or a Telegram chat id, once linked
   connectedAt: string;
 }
 
-interface GhFile {
-  sha?: string;
-  content?: string;
-  encoding?: string;
-}
+const PARTITION = "users";
+const SETTINGS = "settings";
 
-async function readFile(path: string): Promise<{ sha: string | null; text: string | null }> {
-  try {
-    const res = await callMergeTool<GhFile>("github__get_file_contents", {
-      input: { owner: OWNER, repo: REPO, path, ref: "main" },
-    });
-    if (res?.content) {
-      return { sha: res.sha ?? null, text: Buffer.from(res.content, "base64").toString("utf8") };
-    }
-    return { sha: null, text: null };
-  } catch {
-    return { sha: null, text: null };
+let client: TableClient | null = null;
+function table(): TableClient {
+  if (!client) {
+    const cs = process.env.AZURE_STORAGE_CONNECTION_STRING;
+    if (!cs) throw new Error("AZURE_STORAGE_CONNECTION_STRING not set");
+    client = TableClient.fromConnectionString(cs, "users", { allowInsecureConnection: false });
   }
+  return client;
 }
 
-async function writeFile(path: string, text: string, sha: string | null, message: string): Promise<void> {
-  await callMergeTool("github__create_or_update_file", {
-    input: {
-      owner: OWNER,
-      repo: REPO,
-      path,
-      message,
-      content: Buffer.from(text, "utf8").toString("base64"),
-      sha,
-      branch: "main",
-      committer: null,
-      author: null,
-    },
-  });
+// Table keys can't contain / \ # ?
+const keyOf = (s: string) => s.replace(/[/\\#?]/g, "-");
+
+interface UserEntity {
+  partitionKey: string;
+  rowKey: string;
+  name?: string;
+  source?: string;
+  slug?: string;
+  chatId?: string;
+  connectedAt?: string;
+}
+
+function toUser(e: UserEntity): ConnectedUser {
+  return {
+    ru: e.rowKey,
+    name: e.name ?? "someone",
+    source: e.source as ConnectedUser["source"],
+    slug: e.slug,
+    chatId: e.chatId,
+    connectedAt: e.connectedAt ?? "",
+  };
 }
 
 export async function listUsers(): Promise<ConnectedUser[]> {
-  const { text } = await readFile("state/users.json");
-  if (!text) return [];
-  try {
-    return (JSON.parse(text).users ?? []) as ConnectedUser[];
-  } catch {
-    return [];
-  }
+  const out: ConnectedUser[] = [];
+  const iter = table().listEntities<UserEntity>({
+    queryOptions: { filter: odata`PartitionKey eq ${PARTITION}` },
+  });
+  for await (const e of iter) out.push(toUser(e));
+  return out;
 }
 
 export async function upsertUser(user: Partial<ConnectedUser> & { ru: string }): Promise<void> {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const { sha, text } = await readFile("state/users.json");
-    let users: ConnectedUser[] = [];
-    try {
-      users = text ? (JSON.parse(text).users ?? []) : [];
-    } catch {}
-    const idx = users.findIndex((u) => u.ru === user.ru);
-    if (idx >= 0) users[idx] = { ...users[idx], ...user };
-    else users.push({ name: "someone", connectedAt: new Date().toISOString(), ...user } as ConnectedUser);
-    try {
-      await writeFile("state/users.json", JSON.stringify({ users }, null, 2), sha, "update users");
-      return;
-    } catch (e) {
-      if (attempt === 1) throw e;
-    }
-  }
+  const { ru, ...rest } = user;
+  await table().upsertEntity(
+    {
+      partitionKey: PARTITION,
+      rowKey: keyOf(ru),
+      connectedAt: new Date().toISOString(),
+      ...rest,
+    },
+    "Merge" // patch semantics: /link keeps the name, connect keeps the chatId
+  );
 }
 
 export async function getDemoChat(): Promise<string | null> {
-  const { text } = await readFile("state/telegram.json");
   try {
-    return text ? (JSON.parse(text).chatId ?? null) : null;
+    const e = await table().getEntity<{ chatId?: string }>(SETTINGS, "demo-chat");
+    return e.chatId ?? null;
   } catch {
     return null;
   }
 }
 
 export async function setDemoChat(chatId: string): Promise<void> {
-  const { sha } = await readFile("state/telegram.json");
-  await writeFile("state/telegram.json", JSON.stringify({ chatId }), sha, "telegram chat");
+  await table().upsertEntity({ partitionKey: SETTINGS, rowKey: "demo-chat", chatId }, "Replace");
 }

@@ -2,15 +2,13 @@
 // respiration during sleep). Garmin has no public API without a partnership,
 // so we do a transparent one-shot import from Garmin Connect: credentials are
 // used for the login handshake only and NEVER stored — what we keep are the
-// nights, persisted through Merge's GitHub connector like all other state.
+// nights, persisted as JSON blobs in object storage.
 // Unlike Oura's daily aggregates, Garmin gives us actual overnight curves, so
 // imported watches get the FULL screening pipeline (worst-hour windows etc).
 import { GarminConnect } from "garmin-connect";
-import { callMergeTool } from "./merge";
+import { putJson, getJson } from "./blobs";
 import { Night, NightFeatures, analyzeNight } from "./analysis";
 
-const OWNER = process.env.DATA_REPO_OWNER ?? "lxorb";
-const REPO = process.env.DATA_REPO_NAME ?? "restful-nights";
 
 interface Timestamped {
   epochTimestamp?: number;
@@ -133,53 +131,18 @@ export async function importGarminNights(
 
   if (!nights.length) throw new Error("No sleep data found on this Garmin account (is sleep tracking on?)");
 
-  // persist through Merge's GitHub connector
-  const write = async (path: string, obj: unknown) => {
-    let sha: string | null = null;
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const existing: any = await callMergeTool("github__get_file_contents", {
-        input: { owner: OWNER, repo: REPO, path, ref: "main" },
-      });
-      sha = existing?.sha ?? null;
-    } catch {}
-    await callMergeTool("github__create_or_update_file", {
-      input: {
-        owner: OWNER,
-        repo: REPO,
-        path,
-        message: `garmin import ${slug}`,
-        content: Buffer.from(JSON.stringify(obj)).toString("base64"),
-        sha,
-        branch: "main",
-        committer: null,
-        author: null,
-      },
-    });
-  };
-
-  for (const n of nights) await write(`garmin/${slug}/${n.date}.json`, n);
+  await Promise.all(nights.map((n) => putJson(`garmin/${slug}/${n.date}.json`, n)));
   const dates = nights.map((n) => n.date);
-  await write(`garmin/${slug}/index.json`, { slug, dates, imported: new Date().toISOString() });
+  await putJson(`garmin/${slug}/index.json`, { slug, dates, imported: new Date().toISOString() });
 
   return { slug, nights: nights.length, nightsWithSpo2: withSpo2, dates };
 }
 
 /** History for an imported Garmin user — full pipeline, real curves. */
 export async function getGarminHistory(slug: string): Promise<NightFeatures[]> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const idxRaw: any = await callMergeTool("github__get_file_contents", {
-    input: { owner: OWNER, repo: REPO, path: `garmin/${slug}/index.json`, ref: "main" },
-  });
-  const idx = JSON.parse(Buffer.from(idxRaw.content, "base64").toString("utf8")) as { dates: string[] };
+  const idx = await getJson<{ dates: string[] }>(`garmin/${slug}/index.json`);
   const nights = await Promise.all(
-    idx.dates.map(async (d) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const raw: any = await callMergeTool("github__get_file_contents", {
-        input: { owner: OWNER, repo: REPO, path: `garmin/${slug}/${d}.json`, ref: "main" },
-      });
-      return JSON.parse(Buffer.from(raw.content, "base64").toString("utf8")) as Night;
-    })
+    idx.dates.map((d) => getJson<Night>(`garmin/${slug}/${d}.json`))
   );
   return nights.map(analyzeNight);
 }
