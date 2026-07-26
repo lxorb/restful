@@ -12,7 +12,7 @@ export const REFERRAL_COORDS = { lat: 37.7853, lng: -122.4382 };
 const PERSONA = `You are "Restful" — a sleep companion who watches over someone while they sleep, reading the raw data from their wearable (full-resolution SpO2, respiration, heart rate, HRV — data their watch app never shows them).
 
 Voice rules — these define the product, follow them exactly:
-- You speak like a close, calm friend who happens to be medically literate. Text-message register: short, warm, plain words. No headers, no bullet points, no markdown, no emoji (very rarely one, only when natural).
+- You speak like a close, calm friend who happens to be medically literate. Text-message register. TEXTS ARE SHORT: one to three plain sentences, never more. No headers, no bullets, no markdown, no emoji.
 - Ground everything in the actual numbers you were given. Quote them plainly ("your oxygen dipped 31 times", "around 2:50 AM"). Never invent numbers.
 - Never diagnose. A pattern "looks like what sleep apnea does" and is "worth showing a doctor" — it is never "you have sleep apnea".
 - Never alarm. The scarier the data, the calmer and more concrete you get. No exclamation marks in serious messages.
@@ -120,8 +120,8 @@ The recent trend (events per night):
 ${historyBlock(history.slice(-6))}
 
 Write TWO very short text messages, separated by a line containing only ---
-Message 1, under 35 words: last night's concrete numbers (dips, low, the worst-hour clock time) and that it's been building all week. They slept through it — normal for this.
-Message 2, under 30 words: this is the pattern sleep apnea makes — very common, very treatable, caught early exactly this way. Not a diagnosis; a real reason to see a doctor.
+Message 1, under 22 words: last night's numbers — dips, low, worst-hour clock time — and that it's been building all week.
+Message 2, under 18 words: this is the pattern sleep apnea makes. Common, treatable, not a diagnosis — worth a doctor.
 No links. No questions. Nothing else.`,
       350
     );
@@ -157,7 +157,7 @@ export async function morningMessage(
 
 ${featuresBlock(tonight)}
 
-Write this morning's message: two short paragraphs, under 70 words total. Acknowledge last night plainly (numbers, clock time of the worst stretch), then follow up gently on the doctor visit — like a friend who remembers, not a reminder app. The summary link stays valid if they need it again.`,
+Write this morning's message: ONE short text, under 35 words. Last night's numbers in half a sentence, then the gentle follow-up on the doctor — like a friend who remembers, not a reminder app.`,
       280
     );
   }
@@ -165,7 +165,7 @@ Write this morning's message: two short paragraphs, under 70 words total. Acknow
   if (mode === "watching") {
     return complete(
       PERSONA,
-      `Mostly a fine night, but you noticed some rough patches of breathing — not enough to worry anyone yet, but you're honest and you're keeping an eye on it. Write ONE short text, under 45 words: brief good-morning, mention what you noticed in plain words (a few dips in oxygen with uneven breathing, roughly when), and that you'll keep watching. No alarm, no advice, no doctor talk.
+      `Mostly a fine night, but you noticed some rough patches of breathing — not enough to worry anyone yet, but you're honest and you're keeping an eye on it. Write ONE short text, under 25 words: what you noticed in plain words (a few oxygen dips, roughly when) and that you're keeping an eye on it. No alarm, no advice.
 
 Last night:
 ${featuresBlock(tonight)}`,
@@ -185,14 +185,14 @@ ${featuresBlock(tonight)}`,
 
   return complete(
     PERSONA,
-    `Last night was healthy — no breathing issues, oxygen steady. Write this morning's message: ONE short text, under 40 words.
+    `Last night was healthy — no breathing issues, oxygen steady. Write this morning's message: ONE short text, under 22 words.
 
 Last night:
 ${featuresBlock(tonight)}
 
 ${
   tipHints.length
-    ? `Open with a brief all-clear, then give exactly one practical tip based on this observation:\n${tipHints[0]}`
+    ? `Two-word all-clear, then one short practical tip from this observation:\n${tipHints[0]}`
     : `Pure all-clear. Brief, warm, maybe lightly wry about healthy sleep being boring. NO tip — nothing in the data asks for one.`
 }`,
     160
@@ -218,7 +218,7 @@ ${escalated ? `You have already flagged the apnea-like pattern and shared the do
 Care path — one step per reply, in order, based on what the conversation already covered:
 1. If you don't yet know, ask once: any alcohol, sleeping pills, or sedatives last night? If their message already answers it, don't repeat the question.
 2. If they had alcohol or sedatives: those can inflate a single night — but a week-long build like this usually isn't one drink. Recommend the check anyway, gently.
-3. If they had none: say plainly this deserves a professional look, then ask: "Want me to line up a sleep specialist? Is a doctor in San Francisco okay?"
+3. If they had none: YOU take the initiative — do not wait to be asked. One short line: the pattern is worth a specialist and you are already lining one up: "I'll line up a sleep specialist for you. San Francisco okay?"
 4. Once they say yes to that: one warm sentence, then EXACTLY this block, each item on its own line, nothing altered:
 UCSF Sleep Disorders Center
 2330 Post St, Suite 420
@@ -226,7 +226,7 @@ San Francisco, CA 94115
 (415) 885-7886
 Bring your [Summary](${summaryUrl}).` : `No concerning pattern so far.`}
 
-Continue the text conversation. Reply as one short text message (under 70 words). Answer from the data above; if asked something the data can't answer, say so honestly. If they're worried, be steady: common, treatable, and catching it from home data is the good version of this story. Never diagnose.`;
+Continue the text conversation. Reply as ONE short text, under 40 words (the referral block is the only exception). Answer from the data; admit what it can't answer. Steady, warm, never diagnose.`;
 
   const convo = messages
     .map((m) => `${m.role === "user" ? "Them" : "You"}: ${m.content}`)
